@@ -91,6 +91,7 @@
     this.id = 'term-' + (++uid);
 
     this.commands = this.buildCommands();
+    this.eggs = this.buildEasterEggs();
     this.render();
     this.banner();
   }
@@ -108,6 +109,20 @@
       open:   { args: '<file>',  desc: 'open a link (resume.pdf, github.url…)', run: function (a) { t.open(a); } },
       whoami: { args: '',        desc: 'one line about me',                   run: function ()  { t.print(t.data.whoami); } },
       clear:  { args: '',        desc: 'clear the screen',                    run: function ()  { t.clear(); } },
+    };
+  };
+
+  // Hidden commands: not in `help` or Tab completion.
+  ResumeTerminal.prototype.buildEasterEggs = function () {
+    var t = this;
+    return {
+      sudo: function () {
+        t.error(t.data.user + ' is not in the sudoers file. This incident will be reported.');
+        t.print('(Everything here is readable without root anyway. Try `ls`.)', 'term-muted');
+      },
+      nmap: function () {
+        t.print('Scanning is only cool with permission :)');
+      },
     };
   };
 
@@ -480,6 +495,7 @@
     // Commands are matched case-insensitively so a mobile keyboard's
     // auto-capitalised "Ls" still works.
     var name = words[0].toLowerCase();
+    if (has(this.eggs, name)) return this.eggs[name](words.slice(1));
     var cmd = has(this.commands, name) ? this.commands[name] : null;
     if (!cmd) {
       this.error('command not found: ' + words[0]);
