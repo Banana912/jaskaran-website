@@ -85,6 +85,9 @@
     this.data = data;
     this.cwd = []; // path segments below ~
     this.block = null; // output block for the command being run
+    this.history = []; // previous command lines, oldest first
+    this.histIndex = 0; // position while browsing history with Up/Down
+    this.draft = ''; // what was typed before Up was first pressed
     this.id = 'term-' + (++uid);
 
     this.commands = this.buildCommands();
@@ -151,7 +154,9 @@
     input.setAttribute('aria-describedby', hintId);
     this.input = input;
 
-    var hint = el('p', 'visually-hidden', 'Type help and press Enter for a list of commands.');
+    var hint = el('p', 'visually-hidden',
+      'Type help and press Enter for a list of commands. Up and Down arrows recall earlier commands, ' +
+      'Tab completes names, Control L clears. On an empty line, Tab moves focus out of the terminal.');
     hint.id = hintId;
     this.hint = hint;
 
@@ -176,6 +181,7 @@
     // Keep the drawn cursor in step with the real caret.
     var sync = function () { t.syncMirror(); };
     this.input.addEventListener('input', function () { t.syncMirror(true); });
+    this.input.addEventListener('keydown', function (e) { t.onKeyDown(e); });
     this.input.addEventListener('keyup', sync);
     this.input.addEventListener('select', sync);
     this.input.addEventListener('focus', sync);
@@ -191,6 +197,114 @@
       if (sel && String(sel).length) return;
       t.input.focus({ preventScroll: true });
     });
+  };
+
+  // ---------- keyboard ----------
+
+  ResumeTerminal.prototype.onKeyDown = function (e) {
+    var key = e.key;
+    var plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+    var ctrlOnly = e.ctrlKey && !e.altKey && !e.metaKey;
+
+    if (ctrlOnly && (key === 'l' || key === 'L')) {
+      e.preventDefault();
+      this.clear();
+    } else if (ctrlOnly && (key === 'c' || key === 'C')) {
+      // Like a shell's interrupt, but only with nothing selected, so Ctrl+C
+      // still copies selected text.
+      if (this.input.selectionStart !== this.input.selectionEnd || String(window.getSelection())) return;
+      e.preventDefault();
+      this.startBlock(this.input.value + '^C');
+      this.histIndex = this.history.length;
+      this.setInput('');
+      this.scrollToBottom();
+    } else if (plain && key === 'ArrowUp') {
+      e.preventDefault();
+      this.historyStep(-1);
+    } else if (plain && key === 'ArrowDown') {
+      e.preventDefault();
+      this.historyStep(1);
+    } else if (plain && !e.shiftKey && key === 'Tab') {
+      // Empty line: let Tab move focus on, so keyboard users aren't trapped.
+      if (!this.input.value.trim()) return;
+      e.preventDefault();
+      this.complete();
+    } else if (key === 'PageUp' || key === 'PageDown') {
+      e.preventDefault();
+      this.screen.scrollTop += (key === 'PageUp' ? -0.9 : 0.9) * this.screen.clientHeight;
+    }
+  };
+
+  ResumeTerminal.prototype.setInput = function (value) {
+    this.input.value = value;
+    this.input.setSelectionRange(value.length, value.length);
+    this.syncMirror(true);
+  };
+
+  ResumeTerminal.prototype.historyStep = function (dir) {
+    if (!this.history.length) return;
+    if (this.histIndex === this.history.length) this.draft = this.input.value;
+    var next = Math.min(Math.max(this.histIndex + dir, 0), this.history.length);
+    if (next === this.histIndex) return;
+    this.histIndex = next;
+    this.setInput(next === this.history.length ? this.draft : this.history[next]);
+  };
+
+  // Tab completion: the first word completes to a command name, later words
+  // to directory/file names (relative paths like ../skills/ work too).
+  ResumeTerminal.prototype.complete = function () {
+    var value = this.input.value;
+    if (this.input.selectionStart !== value.length) return; // only at end of line
+
+    var token = value.slice(value.search(/\S*$/));
+    var head = value.slice(0, value.length - token.length);
+    var isFirstWord = !head.trim();
+    var prefix = '';
+    var partial = token;
+    var candidates; // [{ name, dir }]
+
+    if (isFirstWord) {
+      candidates = Object.keys(this.commands)
+        .filter(function (name) { return name.indexOf(token.toLowerCase()) === 0; })
+        .map(function (name) { return { name: name, dir: false }; });
+    } else {
+      var slash = token.lastIndexOf('/');
+      prefix = token.slice(0, slash + 1);
+      partial = token.slice(slash + 1);
+      var r = this.resolve(prefix || '.');
+      if (!r || !isDir(r.node)) return;
+      var dirsOnly = head.trim().split(/\s+/)[0].toLowerCase() === 'cd';
+      candidates = Object.keys(r.node)
+        .filter(function (name) { return name.indexOf(partial) === 0; })
+        .map(function (name) { return { name: name, dir: isDir(r.node[name]) }; })
+        .filter(function (c) { return c.dir || !dirsOnly; });
+    }
+
+    if (!candidates.length) return;
+    if (candidates.length === 1) {
+      var only = candidates[0];
+      this.setInput(head + prefix + only.name + (only.dir ? '/' : ' '));
+      return;
+    }
+
+    // Several matches: extend to their common prefix, or list them (like
+    // pressing Tab twice in bash) when there's nothing more to add.
+    var common = candidates.reduce(function (acc, c) {
+      var i = 0;
+      while (i < acc.length && acc.charAt(i) === c.name.charAt(i)) i++;
+      return acc.slice(0, i);
+    }, candidates[0].name);
+    if (common.length > partial.length) {
+      this.setInput(head + prefix + common);
+      return;
+    }
+    this.startBlock(value);
+    var list = el('div', 'term-ls');
+    candidates.forEach(function (c) {
+      list.appendChild(el('span', c.dir ? 'term-dir' : 'term-file', c.name + (c.dir ? '/' : '')));
+    });
+    this.write(list);
+    this.scrollToBottom();
   };
 
   // ---------- prompt & cursor ----------
@@ -283,8 +397,10 @@
 
   ResumeTerminal.prototype.submit = function () {
     var line = this.input.value;
-    this.input.value = '';
-    this.syncMirror();
+    if (line.trim() && line !== this.history[this.history.length - 1]) this.history.push(line);
+    this.histIndex = this.history.length;
+    this.draft = '';
+    this.setInput('');
     this.run(line);
     this.scrollToBottom();
   };
@@ -348,6 +464,7 @@
       grid.append(usage, el('span', null, cmds[name].desc));
     });
     this.write(grid);
+    this.print('Keys: ↑/↓ history · Tab completes · Ctrl+L clears · Tab on an empty line leaves the terminal', 'term-muted');
   };
 
   ResumeTerminal.prototype.listing = function (dir) {
