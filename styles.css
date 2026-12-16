@@ -121,8 +121,8 @@ table.dsc span.mark { white-space: normal; }
 }
 
 .term {
-  --term-bg: #f8f9fa;
-  --term-fg: #000;
+  --term-bg: #000000;
+  --term-fg: #206a02;
   --term-muted: #555;
   --term-border: #aaa;
   --term-user: #116329;
