@@ -118,7 +118,17 @@
     var hintId = this.id + '-hint';
 
     root.textContent = '';
-    root.classList.add('term');
+
+    // Toggle between the terminal and a plain, non-interactive view of the
+    // same content (for screen readers, small screens, or just preference).
+    var toolbar = el('p', 'term-toolbar');
+    this.toggle = el('button', 'linkish', 'Switch to plain text view');
+    this.toggle.type = 'button';
+    toolbar.appendChild(this.toggle);
+
+    this.term = el('div', 'term');
+    this.plain = this.renderPlain();
+    this.plain.hidden = true;
 
     this.screen = el('div', 'term-screen');
 
@@ -163,7 +173,8 @@
     entry.append(mirror, input);
     this.form.append(this.label, this.promptEl, entry);
     this.screen.append(this.output, this.form);
-    root.append(this.screen, hint);
+    this.term.append(this.screen, hint);
+    root.append(toolbar, this.term, this.plain);
 
     this.updatePrompt();
     this.syncMirror();
@@ -191,13 +202,69 @@
 
     // Clicking anywhere in the terminal focuses the input — unless the
     // visitor is selecting text to copy or clicking a link.
-    this.root.addEventListener('click', function (e) {
+    this.toggle.addEventListener('click', function () {
+      var showPlain = t.plain.hidden;
+      t.plain.hidden = !showPlain;
+      t.term.hidden = showPlain;
+      t.toggle.textContent = showPlain ? 'Switch to the terminal' : 'Switch to plain text view';
+    });
+
+    this.term.addEventListener('click', function (e) {
       if (e.target.closest('a, button')) return;
       var sel = window.getSelection();
       if (sel && String(sel).length) return;
       t.input.focus({ preventScroll: true });
     });
   };
+
+  // ---------- plain view ----------
+
+  // Renders the whole filesystem as ordinary HTML: a heading per directory,
+  // a subheading per file, paragraphs/lists for the text, real links.
+  ResumeTerminal.prototype.renderPlain = function () {
+    var wrap = el('div', 'term-plain');
+
+    (function renderDir(dir, path) {
+      Object.keys(dir).forEach(function (name) {
+        var node = dir[name];
+        if (isDir(node)) {
+          wrap.appendChild(el('h3', null, path + name + '/'));
+          renderDir(node, path + name + '/');
+        } else if (isLink(node)) {
+          var p = el('p');
+          if (node.link) {
+            var a = el('a', null, node.label || name);
+            a.href = node.link;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            p.appendChild(a);
+          } else {
+            p.textContent = (node.label || name) + ' — coming soon';
+          }
+          wrap.appendChild(p);
+        } else {
+          wrap.appendChild(el('h4', null, name));
+          appendTextBlocks(wrap, node);
+        }
+      });
+    })(this.data.home, '');
+
+    return wrap;
+  };
+
+  // Lines starting with "- " become a list; other lines become paragraphs.
+  function appendTextBlocks(parent, text) {
+    var list = null;
+    text.split('\n').forEach(function (line) {
+      if (/^- /.test(line)) {
+        if (!list) list = parent.appendChild(el('ul'));
+        list.appendChild(appendRich(el('li'), line.slice(2)));
+      } else {
+        list = null;
+        parent.appendChild(appendRich(el('p'), line));
+      }
+    });
+  }
 
   // ---------- keyboard ----------
 

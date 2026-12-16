@@ -6,8 +6,9 @@
  *
  *   - A directory is a plain object:      { 'name.txt': ..., subdir: {...} }
  *   - A text file is a string.
- *   - A link file is { link: 'https://...', text: '...' } — `open` sends the
- *     visitor to `link`, `cat` prints `text` (or the link itself).
+ *   - A link file is { link: 'https://...', label: '...', text: '...' } —
+ *     `open` sends the visitor to `link`, `cat` prints `text` (or the link
+ *     itself), and the plain view shows `label` as a normal link.
  *
  * Key order is display order (ls, tree and the plain view keep it).
  */
@@ -93,10 +94,11 @@ window.RESUME_TERMINAL = {
       // or a Google Drive link. While it's empty, `open resume.pdf` says so.
       'resume.pdf': {
         link: '',
+        label: 'Resume (PDF)',
         text: 'resume.pdf: PDF document — run `open resume.pdf` to view it.',
       },
-      'github.url': { link: 'https://github.com/Banana912' },
-      'linkedin.url': { link: 'https://www.linkedin.com/in/jaskaran-singh-013088393/' },
+      'github.url': { link: 'https://github.com/Banana912', label: 'GitHub' },
+      'linkedin.url': { link: 'https://www.linkedin.com/in/jaskaran-singh-013088393/', label: 'LinkedIn' },
     },
   },
 };

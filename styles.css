@@ -233,3 +233,25 @@ table.dsc span.mark { white-space: normal; }
 @media (max-width: 560px) {
   .term-screen { padding: 8px 9px; }
 }
+
+/* Toolbar + plain (non-interactive) view */
+.term-toolbar { margin: 14px 0 0; }
+.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0645ad;
+  font: inherit;
+  cursor: pointer;
+}
+.linkish:hover { text-decoration: underline; }
+.linkish:focus-visible { outline: 2px solid #0645ad; outline-offset: 2px; }
+
+.term-plain {
+  margin: 10px 0;
+  padding: 0 0 6px 14px;
+  border-left: 3px solid #ccc;
+}
+.term-plain h3 { margin-top: 24px; font-family: "DejaVu Sans Mono", Consolas, Menlo, monospace; }
+.term-plain h3:first-child { margin-top: 8px; }
+.term-plain p { margin: 6px 0; }
