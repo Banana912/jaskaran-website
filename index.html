@@ -19,8 +19,21 @@
     </p>
 
     <p class="links">
-      <a href="#experience">View Experience</a> · <a href="#contact">Get in Touch</a>
+      <a href="#experience">View Experience</a> · <a href="#shell">Explore the Terminal</a> · <a href="#contact">Get in Touch</a>
     </p>
+  </section>
+
+  <!-- ===== Resume Shell (interactive terminal, built by terminal.js) ===== -->
+  <section id="shell" aria-labelledby="shell-title">
+    <h2 id="shell-title">Resume Shell</h2>
+
+    <p>
+      Prefer the command line? Explore my resume as a small Unix filesystem: directories are sections, files are entries, and <code>cat</code> reads them.
+    </p>
+
+    <div data-resume-terminal>
+      <p class="mark">The interactive terminal needs JavaScript. The rest of this page is the full resume.</p>
+    </div>
   </section>
 
   <!-- ===== Education & Skills ===== -->
@@ -120,5 +133,7 @@
 
 </div>
 <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script src="terminal-content.js" defer></script>
+<script src="terminal.js" defer></script>
 </body>
 </html>
