@@ -123,7 +123,7 @@ table.dsc span.mark { white-space: normal; }
 .term {
   --term-bg: #000000;
   --term-fg: #206a02;
-  --term-muted: #555;
+  --term-muted: #000000;
   --term-border: #aaa;
   --term-user: #116329;
   --term-path: #0645ad;
